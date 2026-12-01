@@ -34,16 +34,10 @@ namespace CheckList.Pages
                 var hoy = DateTime.Now.Date;
                 var todasLasTareas = await _tareaService.GetTodasLasTareasAsync();
 
-                // 1. TAREAS ESPECÍFICAS - Año exacto
                 CargarTareasEspecificas(todasLasTareas, hoy, Año, MesInicio);
-
-                // 2. EVENTOS - Rango de fechas
                 CargarEventos(todasLasTareas, hoy, Año, MesInicio);
-
-                // 3. CUMPLEAÑOS - Se repiten cada año (solo mes/día)
                 CargarCumpleaños(todasLasTareas, hoy, Año);
 
-                // Feriados
                 await _feriadoService.CargarFeriadosAsync(Año);
                 FeriadosPorDia = _feriadoService.GetFeriados(Año);
             }
@@ -65,6 +59,7 @@ namespace CheckList.Pages
             foreach (var tarea in tareasEspecificas)
             {
                 var key = tarea.Fecha!.Value.ToString("yyyy-MM-dd");
+
                 if (!EventosPorDia.ContainsKey(key))
                     EventosPorDia[key] = new List<EventoCalendario>();
 
@@ -74,7 +69,8 @@ namespace CheckList.Pages
                     Hora = tarea.Hora ?? "",
                     Persona = tarea.Persona ?? "",
                     Completada = tarea.Completada,
-                    DiasRestantes = (tarea.Fecha.Value.Date - hoy).Days
+                    DiasRestantes = (tarea.Fecha.Value.Date - hoy).Days,
+                    Tipo = TipoTarea.Specific
                 });
             }
         }
@@ -83,7 +79,8 @@ namespace CheckList.Pages
         {
             var eventos = tareas
                 .Where(t => t.Tipo == TipoTarea.Event
-                         && t.Fecha.HasValue && t.FechaFin.HasValue
+                         && t.Fecha.HasValue
+                         && t.FechaFin.HasValue
                          && ((t.Fecha.Value.Year == año) || (t.FechaFin.Value.Year == año)))
                 .ToList();
 
@@ -95,19 +92,23 @@ namespace CheckList.Pages
 
                 for (var d = inicio; d <= fin; d = d.AddDays(1))
                 {
-                    if (d.Year != año || d.Month < mesInicio) continue;
+                    if (d.Year != año || d.Month < mesInicio)
+                        continue;
 
                     var key = d.ToString("yyyy-MM-dd");
+
                     if (!EventosPorDia.ContainsKey(key))
                         EventosPorDia[key] = new List<EventoCalendario>();
 
                     var diaNum = (d - inicio).Days + 1;
+
                     EventosPorDia[key].Add(new EventoCalendario
                     {
                         Nombre = $"{ev.Nombre} ({diaNum}/{totalDias})",
                         Persona = ev.Persona ?? "",
                         Completada = false,
-                        DiasRestantes = (d - hoy).Days
+                        DiasRestantes = (d - hoy).Days,
+                        Tipo = TipoTarea.Event
                     });
                 }
             }
@@ -125,9 +126,8 @@ namespace CheckList.Pages
                 var mes = diaOriginal.Month;
                 var dia = diaOriginal.Day;
 
-                var fechaCumpleEsteAño = DateTime.Now;
+                DateTime fechaCumpleEsteAño;
 
-                // Manejar 29 de febrero en años no bisiestos
                 try
                 {
                     fechaCumpleEsteAño = new DateTime(año, mes, dia);
@@ -136,14 +136,16 @@ namespace CheckList.Pages
                 {
                     fechaCumpleEsteAño = new DateTime(año, mes, dia - 1);
                 }
-                catch (Exception) { continue; }
-
-                if(fechaCumpleEsteAño < DateTime.Now)
+                catch (Exception)
                 {
                     continue;
                 }
 
+                if (fechaCumpleEsteAño.Date < hoy)
+                    continue;
+
                 var key = fechaCumpleEsteAño.ToString("yyyy-MM-dd");
+
                 if (!EventosPorDia.ContainsKey(key))
                     EventosPorDia[key] = new List<EventoCalendario>();
 
@@ -152,7 +154,8 @@ namespace CheckList.Pages
                     Nombre = $"🎂 {cumple.Nombre}",
                     Persona = "",
                     Completada = false,
-                    DiasRestantes = (fechaCumpleEsteAño - hoy).Days
+                    DiasRestantes = (fechaCumpleEsteAño.Date - hoy).Days,
+                    Tipo = TipoTarea.Birthday
                 });
             }
         }
@@ -165,5 +168,6 @@ namespace CheckList.Pages
         public string Persona { get; set; } = "";
         public bool Completada { get; set; }
         public int DiasRestantes { get; set; }
+        public TipoTarea Tipo { get; set; }
     }
 }

@@ -1,4 +1,5 @@
 @page
+@using CheckList.Core.Tarea.Domain
 @model CalendarioTareaModel
 @{
     ViewData["Title"] = "Calendario";
@@ -11,25 +12,29 @@
 <div class="wrapper">
     <div class="main" style="grid-template-columns: 1fr; max-width: none; margin: 0;">
 
-        @* HEADER CON NAVEGACIÓN DE AÑO *@
         <div class="cal-header">
             @if (!esPrimerAño)
             {
                 <a asp-page="/CalendarioTarea" asp-route-año="@(Model.Año - 1)" class="cal-nav">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M10 4l-4 4 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                        <path d="M10 4l-4 4 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
                 </a>
             }
             else
             {
                 <span class="cal-nav disabled"></span>
             }
+
             <span class="cal-year">@Model.Año</span>
+
             <a asp-page="/CalendarioTarea" asp-route-año="@(Model.Año + 1)" class="cal-nav">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
             </a>
         </div>
 
-        @* GRILLA DE MESES (desde MesInicio) *@
         <div class="cal-grid">
             @for (int mes = Model.MesInicio; mes <= 12; mes++)
             {
@@ -39,17 +44,20 @@
 
                 <div class="cal-month">
                     <div class="cal-month-name">@meses[mes]</div>
+
                     <div class="cal-weekdays">
                         @foreach (var d in diasSemana)
                         {
                             <span>@d</span>
                         }
                     </div>
+
                     <div class="cal-days">
                         @for (int i = 0; i < offsetInicio; i++)
                         {
                             <span class="cal-day empty"></span>
                         }
+
                         @for (int dia = 1; dia <= diasEnMes; dia++)
                         {
                             var fecha = new DateTime(Model.Año, mes, dia);
@@ -61,6 +69,7 @@
                             var esPasado = fecha < hoy;
 
                             var clases = "cal-day";
+
                             if (esHoy) clases += " today";
                             if (esPasado) clases += " past";
                             if (esFeriado) clases += " feriado";
@@ -68,20 +77,50 @@
 
                             <span class="@clases" data-date="@key">
                                 @dia
-                                @if (tieneEventos)
-                                {
-                                    var cantEventos = Model.EventosPorDia[key].Count;
-                                    <span class="cal-dot @(cantEventos > 1 ? "multi" : "")"></span>
-                                }
+
                                 @if (tieneTooltip)
                                 {
+                                    <span class="cal-dots">
+                                        @if (tieneEventos)
+                                        {
+                                            var tipos = Model.EventosPorDia[key]
+                                                .Select(e => e.Tipo)
+                                                .Distinct();
+
+                                            @foreach (var tipo in tipos)
+                                            {
+                                                var clase = tipo switch
+                                                {
+                                                    TipoTarea.Specific => "specific",
+                                                    TipoTarea.Event => "event",
+                                                    TipoTarea.Birthday => "birthday",
+                                                    _ => ""
+                                                };
+
+                                                <span class="cal-dot @clase"></span>
+                                            }
+                                        }
+
+                                        @if (esFeriado)
+                                        {
+                                            <span class="cal-dot holiday"></span>
+                                        }
+                                    </span>
+
                                     <div class="cal-tooltip">
-                                        <div class="cal-tooltip-date">@fecha.ToString("dddd dd/MM", new System.Globalization.CultureInfo("es-AR"))</div>
+                                        <div class="cal-tooltip-date">
+                                            @fecha.ToString("dddd dd/MM", new System.Globalization.CultureInfo("es-AR"))
+                                        </div>
 
                                         @if (esFeriado)
                                         {
                                             <div class="cal-tooltip-feriado">
-                                                <span><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="1" y="2" width="10" height="8" rx="1" stroke="currentColor" stroke-width="0.8"/><path d="M1 5.3h10M1 6.7h10" stroke="#5bb8ff" stroke-width="0.8"/></svg></span>
+                                                <span>
+                                                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                                                        <rect x="1" y="2" width="10" height="8" rx="1" stroke="currentColor" stroke-width="0.8" />
+                                                        <path d="M1 5.3h10M1 6.7h10" stroke="#E05252" stroke-width="0.8" />
+                                                    </svg>
+                                                </span>
                                                 <span>@Model.FeriadosPorDia[key]</span>
                                             </div>
                                         }
@@ -90,19 +129,33 @@
                                         {
                                             @foreach (var ev in Model.EventosPorDia[key])
                                             {
-                                                <div class="cal-tooltip-event @(ev.Completada ? "done" : "")">
-                                                    <span class="cal-tooltip-check">@(ev.Completada ? "✓" : "○")</span>
+                                                var claseEvento = ev.Tipo switch
+                                                {
+                                                    TipoTarea.Specific => "specific",
+                                                    TipoTarea.Event => "event",
+                                                    TipoTarea.Birthday => "birthday",
+                                                    _ => ""
+                                                };
+
+                                                <div class="cal-tooltip-event @claseEvento @(ev.Completada ? "done" : "")">
+                                                    <span class="cal-tooltip-check">
+                                                        @(ev.Completada ? "✓" : "○")
+                                                    </span>
+
                                                     <div class="cal-tooltip-info">
                                                         <span class="cal-tooltip-name">@ev.Nombre</span>
+
                                                         <div class="cal-tooltip-meta">
                                                             @if (!string.IsNullOrEmpty(ev.Hora))
                                                             {
                                                                 <span>🕐 @ev.Hora</span>
                                                             }
+
                                                             @if (!string.IsNullOrEmpty(ev.Persona))
                                                             {
                                                                 <span>👤 @ev.Persona</span>
                                                             }
+
                                                             @if (!ev.Completada)
                                                             {
                                                                 if (ev.DiasRestantes == 0)
@@ -119,7 +172,9 @@
                                                                 }
                                                                 else
                                                                 {
-                                                                    <span class="cal-tooltip-countdown atrasada">@Math.Abs(ev.DiasRestantes) @(Math.Abs(ev.DiasRestantes) == 1 ? "día" : "días") atrasada</span>
+                                                                    <span class="cal-tooltip-countdown atrasada">
+                                                                        @Math.Abs(ev.DiasRestantes) @(Math.Abs(ev.DiasRestantes) == 1 ? "día" : "días") atrasada
+                                                                    </span>
                                                                 }
                                                             }
                                                         </div>
@@ -139,13 +194,13 @@
     </div>
 </div>
 
-@* SignalR: recargar calendario cuando cambian las tareas *@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+
 <script>
     var connection = new signalR.HubConnectionBuilder()
-    .withUrl("/checklistHub")
-    .withAutomaticReconnect()
-    .build();
+        .withUrl("/checklistHub")
+        .withAutomaticReconnect()
+        .build();
 
     connection.on("TasksUpdated", function() {
         window.location.reload();
@@ -155,10 +210,11 @@
         window.location.reload();
     });
 
-    connection.start().catch(function(err) { console.error('SignalR error:', err); });
+    connection.start().catch(function(err) {
+        console.error('SignalR error:', err);
+    });
 </script>
 
-@* JS: posicionar tooltip con fixed para que no se corte *@
 <script>
     document.addEventListener('DOMContentLoaded', () => {
         let activeDay = null;
@@ -167,7 +223,6 @@
             const tooltip = day.querySelector('.cal-tooltip');
             if (!tooltip) return;
 
-            // Reset para medir bien
             tooltip.style.left = '';
             tooltip.style.top = '';
             tooltip.style.bottom = '';
@@ -176,22 +231,20 @@
             const ttRect = tooltip.getBoundingClientRect();
             const gap = 8;
 
-            // Intentar arriba primero
             let top = rect.top - ttRect.height - gap;
-            let arrowClass = 'arrow-bottom'; // flecha apunta abajo
+            let arrowClass = 'arrow-bottom';
 
-            // Si no entra arriba, mostrar abajo
             if (top < 8) {
                 top = rect.bottom + gap;
-                arrowClass = 'arrow-top'; // flecha apunta arriba
+                arrowClass = 'arrow-top';
             }
 
-            // Centrar horizontalmente respecto al día
             let left = rect.left + rect.width / 2 - ttRect.width / 2;
 
-            // No salirse de la pantalla
             const margin = 8;
+
             if (left < margin) left = margin;
+
             if (left + ttRect.width > window.innerWidth - margin) {
                 left = window.innerWidth - margin - ttRect.width;
             }
@@ -204,34 +257,43 @@
         function closeAll() {
             if (activeDay) {
                 const tt = activeDay.querySelector('.cal-tooltip');
-                if (tt) tt.classList.remove('visible', 'arrow-top', 'arrow-bottom');
+
+                if (tt) {
+                    tt.classList.remove('visible', 'arrow-top', 'arrow-bottom');
+                }
+
                 activeDay = null;
             }
         }
 
-        // Click/tap para abrir (funciona en mobile y desktop)
         document.querySelectorAll('.cal-day.has-events').forEach(day => {
             day.addEventListener('click', (e) => {
                 e.stopPropagation();
+
                 if (activeDay === day) {
                     closeAll();
                     return;
                 }
+
                 closeAll();
                 activeDay = day;
+
                 const tt = day.querySelector('.cal-tooltip');
+
                 if (tt) {
                     tt.classList.add('visible');
                     positionTooltip(day);
                 }
             });
 
-            // Desktop: hover también abre
             day.addEventListener('mouseenter', () => {
-                if ('ontouchstart' in window) return; // skip en mobile
+                if ('ontouchstart' in window) return;
+
                 closeAll();
                 activeDay = day;
+
                 const tt = day.querySelector('.cal-tooltip');
+
                 if (tt) {
                     tt.classList.add('visible');
                     positionTooltip(day);
@@ -244,10 +306,8 @@
             });
         });
 
-        // Cerrar al hacer click fuera
         document.addEventListener('click', closeAll);
 
-        // Reposicionar si se hace scroll
         window.addEventListener('scroll', () => {
             if (activeDay) positionTooltip(activeDay);
         }, { passive: true });
@@ -283,17 +343,16 @@
         transition: background 0.15s;
     }
 
-    .cal-nav:hover:not(.disabled) {
-        background: var(--color-background-primary);
-        color: var(--color-text-primary);
-    }
+        .cal-nav:hover:not(.disabled) {
+            background: var(--color-background-primary);
+            color: var(--color-text-primary);
+        }
 
-    .cal-nav.disabled {
-        opacity: 0;
-        pointer-events: none;
-    }
+        .cal-nav.disabled {
+            opacity: 0;
+            pointer-events: none;
+        }
 
-    /* ─── Grilla de meses ───────────────────────────────────────────── */
     .cal-grid {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
@@ -344,58 +403,76 @@
         cursor: default;
     }
 
-    .cal-day.empty { visibility: hidden; }
-    .cal-day.past { color: var(--color-text-tertiary); }
+        .cal-day.empty {
+            visibility: hidden;
+        }
 
-    .cal-day.today {
-        background: #1a3a5c;
-        color: #fff;
-        font-weight: 600;
-    }
+        .cal-day.past {
+            color: var(--color-text-tertiary);
+        }
 
-    .cal-day.has-events {
-        cursor: pointer;
-        font-weight: 600;
-    }
+        .cal-day.today {
+            background: #1a3a5c;
+            color: #fff;
+            font-weight: 600;
+        }
 
-    .cal-day.has-events:not(.today) {
-        background: rgba(26, 58, 92, 0.08);
-    }
+        .cal-day.has-events {
+            cursor: pointer;
+            font-weight: 600;
+        }
 
-    /* ─── Feriado styling ───────────────────────────────────────────── */
-    .cal-day.feriado:not(.today) {
-        background: rgba(220, 53, 69, 0.1);
-        color: #c0392b;
-    }
+            .cal-day.has-events:not(.today) {
+                background: rgba(26, 58, 92, 0.08);
+            }
 
-    .cal-day.feriado.past:not(.today) {
-        color: rgba(192, 57, 43, 0.5);
-    }
+        .cal-day.feriado:not(.today) {
+            background: rgba(220, 53, 69, 0.1);
+            color: #c0392b;
+        }
 
-    .cal-day.feriado.has-events:not(.today) {
-        background: rgba(220, 53, 69, 0.12);
-    }
+        .cal-day.feriado.past:not(.today) {
+            color: rgba(192, 57, 43, 0.5);
+        }
 
-    /* ─── Dot indicador ─────────────────────────────────────────────── */
-    .cal-dot {
+        .cal-day.feriado.has-events:not(.today) {
+            background: rgba(220, 53, 69, 0.12);
+        }
+
+    .cal-dots {
         position: absolute;
         bottom: 2px;
         left: 50%;
         transform: translateX(-50%);
-        width: 4px;
-        height: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+    }
+
+    .cal-dot {
+        width: 5px;
+        height: 5px;
         border-radius: 50%;
-        background: #e07b39;
+        flex-shrink: 0;
     }
 
-    .cal-dot.multi {
-        width: 8px;
-        border-radius: 2px;
-    }
+        .cal-dot.specific {
+            background: #4D9DE0;
+        }
 
-    .cal-day.today .cal-dot { background: #fff; }
+        .cal-dot.event {
+            background: #A78BFA;
+        }
 
-    /* ─── Tooltip (dark theme, fixed position via JS) ─────────────── */
+        .cal-dot.birthday {
+            background: #F472B6;
+        }
+
+        .cal-dot.holiday {
+            background: #E05252;
+        }
+
     .cal-tooltip {
         display: none;
         position: fixed;
@@ -410,29 +487,29 @@
         pointer-events: none;
     }
 
-    .cal-tooltip.visible { display: block; }
+        .cal-tooltip.visible {
+            display: block;
+        }
 
-    /* Flecha abajo (tooltip está ARRIBA del día) */
-    .cal-tooltip.arrow-bottom::after {
-        content: '';
-        position: absolute;
-        top: 100%;
-        left: 50%;
-        transform: translateX(-50%);
-        border: 6px solid transparent;
-        border-top-color: #1e2a38;
-    }
+        .cal-tooltip.arrow-bottom::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 6px solid transparent;
+            border-top-color: #1e2a38;
+        }
 
-    /* Flecha arriba (tooltip está ABAJO del día) */
-    .cal-tooltip.arrow-top::after {
-        content: '';
-        position: absolute;
-        bottom: 100%;
-        left: 50%;
-        transform: translateX(-50%);
-        border: 6px solid transparent;
-        border-bottom-color: #1e2a38;
-    }
+        .cal-tooltip.arrow-top::after {
+            content: '';
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 6px solid transparent;
+            border-bottom-color: #1e2a38;
+        }
 
     .cal-tooltip-date {
         font-size: 12px;
@@ -451,7 +528,7 @@
         padding: 6px 0;
         font-size: 12px;
         font-weight: 500;
-        color: #f0a0a0;
+        color: #f08080;
         border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     }
 
@@ -461,9 +538,25 @@
         gap: 8px;
         padding: 6px 0;
         border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        border-left: 2px solid transparent;
+        padding-left: 6px;
     }
 
-    .cal-tooltip-event:last-child { border-bottom: none; }
+        .cal-tooltip-event.specific {
+            border-left-color: #4D9DE0;
+        }
+
+        .cal-tooltip-event.event {
+            border-left-color: #A78BFA;
+        }
+
+        .cal-tooltip-event.birthday {
+            border-left-color: #F472B6;
+        }
+
+        .cal-tooltip-event:last-child {
+            border-bottom: none;
+        }
 
     .cal-tooltip-check {
         flex-shrink: 0;
@@ -473,9 +566,14 @@
         margin-top: 1px;
     }
 
-    .cal-tooltip-event.done .cal-tooltip-check { color: #4caf7a; }
+    .cal-tooltip-event.done .cal-tooltip-check {
+        color: #4caf7a;
+    }
 
-    .cal-tooltip-info { flex: 1; min-width: 0; }
+    .cal-tooltip-info {
+        flex: 1;
+        min-width: 0;
+    }
 
     .cal-tooltip-name {
         font-size: 13px;
@@ -503,23 +601,34 @@
         font-weight: 500;
     }
 
-    .cal-tooltip-countdown.hoy {
-        color: #4caf7a;
-    }
+        .cal-tooltip-countdown.hoy {
+            color: #4caf7a;
+        }
 
-    .cal-tooltip-countdown.atrasada {
-        color: #e07b39;
-    }
+        .cal-tooltip-countdown.atrasada {
+            color: #e07b39;
+        }
 
-    /* ─── Responsive ────────────────────────────────────────────────── */
     @@media (max-width: 900px) {
-        .cal-grid { grid-template-columns: repeat(3, 1fr); }
+        .cal-grid {
+            grid-template-columns: repeat(3, 1fr);
+        }
     }
 
     @@media (max-width: 640px) {
-        .cal-grid { grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
-        .cal-month { padding: 0.5rem; }
-        .cal-day { height: 26px; font-size: 10px; }
+        .cal-grid {
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.5rem;
+        }
+
+        .cal-month {
+            padding: 0.5rem;
+        }
+
+        .cal-day {
+            height: 26px;
+            font-size: 10px;
+        }
 
         .cal-tooltip {
             min-width: 260px;
@@ -527,8 +636,16 @@
             padding: 16px;
         }
 
-        .cal-tooltip-name { font-size: 14px; }
-        .cal-tooltip-meta { font-size: 12px; }
-        .cal-tooltip-date { font-size: 13px; }
+        .cal-tooltip-name {
+            font-size: 14px;
+        }
+
+        .cal-tooltip-meta {
+            font-size: 12px;
+        }
+
+        .cal-tooltip-date {
+            font-size: 13px;
+        }
     }
 </style>
